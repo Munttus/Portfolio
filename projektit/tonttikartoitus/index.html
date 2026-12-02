@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tonttikartoitus – käyttämätön rakennusoikeus Helsingissä</title>
+
+  <!-- Leaflet: the map library, loaded from the internet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      color: #222;
+      line-height: 1.5;
+    }
+
+    /* The map box needs an explicit height or it will be invisible */
+    #map {
+      height: clamp(420px, 68vh, 720px);
+      width: 100%;
+      border-radius: 6px;
+      background: #eee;
+    }
+
+    /* ---- Panels under the map ---- */
+    .panels {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .panel {
+      position: relative;
+      padding: 1rem;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+    }
+    .panel h2 { margin: 0 0 0.6rem; font-size: 1.05rem; }
+    .layer-description { margin: 0.75rem 0 0; color: #444; font-size: 0.92rem; }
+    .status { margin: 0.5rem 0 0; font-size: 0.8rem; color: #777; }
+    .status.error { color: #b42318; }
+    .field-label { display: block; margin-top: 0.8rem; font-size: 0.85rem; color: #555; }
+
+    select {
+      margin-top: 0.3rem;
+      width: 100%;
+      padding: 0.4rem;
+      font: inherit;
+      font-size: 0.92rem;
+    }
+
+    /* ---- On/off switch ---- */
+    .switch {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      cursor: pointer;
+      font-size: 0.92rem;
+      margin-top: 0.7rem;
+    }
+    .switch input { position: absolute; opacity: 0; }
+    .slider {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      background: #bbb;
+      border-radius: 22px;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .switch input:checked + .slider { background: #2a7de1; }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+    .switch input:focus-visible + .slider { outline: 2px solid #2a7de1; outline-offset: 2px; }
+
+    /* ---- Pill-style choice ---- */
+    .seg {
+      position: relative;
+      display: inline-flex;
+      margin-top: 0.3rem;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .seg label { cursor: pointer; }
+    .seg input { position: absolute; opacity: 0; }
+    .seg span { display: block; padding: 0.4rem 0.85rem; background: #fff; font-size: 0.9rem; }
+    .seg label + label span { border-left: 1px solid #bbb; }
+    .seg input:checked + span { background: #2a7de1; color: #fff; }
+    .seg input:focus-visible + span { outline: 2px solid #2a7de1; outline-offset: -2px; }
+
+    /* ---- Land-use class checkboxes ---- */
+    .classes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 0.8rem; margin-top: 0.3rem; }
+    .classes label { font-size: 0.88rem; cursor: pointer; display: flex; gap: 0.4rem; align-items: center; }
+    .classes .n { margin-left: auto; color: #777; font-variant-numeric: tabular-nums; }
+
+    /* ---- Legend ---- */
+    .legend ul { list-style: none; margin: 0.7rem 0 0; padding: 0; }
+    .legend li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; min-height: 1.4rem; }
+    .swatch { width: 16px; height: 12px; border-radius: 2px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.15); }
+
+    /* ---- Results ---- */
+    .stats { display: flex; gap: 1.5rem; margin-top: 0.2rem; }
+    .stat b { display: block; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 0.8rem; color: #555; }
+    .top { list-style: none; margin: 0.8rem 0 0; padding: 0; font-size: 0.85rem; }
+    .top li { display: flex; gap: 0.5rem; padding: 0.25rem 0.3rem; border-radius: 4px; cursor: pointer; }
+    .top li:hover, .top li:focus { background: #eef4fd; outline: none; }
+    .top .addr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .top .v { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    button {
+      margin-top: 0.8rem;
+      padding: 0.45rem 0.9rem;
+      font: inherit;
+      font-size: 0.9rem;
+      border: 1px solid #2a7de1;
+      background: #fff;
+      color: #2a7de1;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: #eef4fd; }
+
+    /* ---- Plot card (popup) ---- */
+    .card { font-size: 13px; min-width: 220px; }
+    .card h3 { margin: 0 0 0.2rem; font-size: 15px; }
+    .card .sub { color: #666; margin-bottom: 0.4rem; }
+    .card table { border-collapse: collapse; width: 100%; }
+    .card td { padding: 2px 0; }
+    .card td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .card .big td { font-weight: 700; font-size: 14px; }
+    .card .note { margin-top: 0.4rem; color: #8a5a00; font-size: 12px; }
+    .bar { height: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; margin: 0.3rem 0 0.1rem; }
+    .bar div { height: 100%; background: #1757ac; }
+
+    footer { margin-top: 1.5rem; font-size: 0.8rem; color: #666; }
+  </style>
+</head>
+
+<body>
+  <p><a href="../../index.html">← Takaisin etusivulle</a></p>
+
+  <h1>Tonttikartoitus: käyttämätön rakennusoikeus Helsingissä</h1>
+
+  <!-- ✏️ EDIT THIS TEXT: your introduction to the map. -->
+  <p>
+    Kartta näyttää Helsingin asemakaavojen rakennettavat tontit ja sen, kuinka paljon
+    niiden rakennusoikeudesta on vielä käyttämättä. Käyttämätön rakennusoikeus on laskettu
+    vähentämällä kaavan rakennusoikeudesta tontilla jo olevien rakennusten kerrosala.
+    Tummimmat tontit ovat suurimpia täydennysrakentamisen mahdollisuuksia.
+    Suodata tontteja käyttötarkoituksen ja koon mukaan ja klikkaa tonttia nähdäksesi tiedot.
+  </p>
+
+  <!-- The empty box where the map appears -->
+  <div id="map"></div>
+
+  <div class="panels">
+
+    <!-- ============ Colouring + legend ============ -->
+    <section class="panel">
+      <h2>Väritys</h2>
+      <div class="seg" role="radiogroup" aria-label="Väritys">
+        <label><input type="radio" name="colormode" value="vapaa" checked><span>Vapaa k-m²</span></label>
+        <label><input type="radio" name="colormode" value="osuus"><span>Vapaa osuus %</span></label>
+      </div>
+      <div class="legend" id="legend"></div>
+
+      <p class="field-label">Taustakartta</p>
+      <div class="seg" role="radiogroup" aria-label="Taustakartta">
+        <label><input type="radio" name="basemap" value="osm" checked><span>OpenStreetMap</span></label>
+        <label><input type="radio" name="basemap" value="ortho"><span>Ilmakuva</span></label>
+      </div>
+    </section>
+
+    <!-- ============ Filters ============ -->
+    <section class="panel">
+      <h2>Suodattimet</h2>
+      <span class="field-label" style="margin-top:0">Käyttötarkoitus</span>
+      <div class="classes" id="classes"></div>
+
+      <label class="field-label" for="min-vapaa">Vapaata rakennusoikeutta vähintään</label>
+      <select id="min-vapaa">
+        <option value="1">1 k-m² (kaikki, joilla on vapaata)</option>
+        <option value="200">200 k-m²</option>
+        <option value="1000" selected>1 000 k-m²</option>
+        <option value="5000">5 000 k-m²</option>
+        <option value="20000">20 000 k-m²</option>
+      </select>
+
+      <label class="switch">
+        <input type="checkbox" id="only-empty">
+        <span class="slider"></span>
+        Vain rakentamattomat tontit
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="hide-estimated">
+        <span class="slider"></span>
+        Piilota tontit, joilla on arvioitu kerrosala
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="show-rest" checked>
+        <span class="slider"></span>
+        Näytä muut tontit harmaana
+      </label>
+    </section>
+
+    <!-- ============ Results ============ -->
+    <section class="panel">
+      <h2>Tulokset</h2>
+      <div class="stats">
+        <div class="stat"><b id="stat-count">–</b><span>tonttia</span></div>
+        <div class="stat"><b id="stat-sum">–</b><span>vapaata k-m²</span></div>
+      </div>
+      <p class="field-label">Suurimmat (klikkaa kohdistaaksesi)</p>
+      <ul class="top" id="top"></ul>
+      <button id="download" type="button">Lataa suodatetut tontit (CSV)</button>
+      <p class="status" id="status">Ladataan aineistoa…</p>
+    </section>
+
+    <!-- ============ Method ============ -->
+    <section class="panel">
+      <h2>Menetelmä ja rajoitukset</h2>
+      <!-- ✏️ EDIT THIS TEXT: your own description of the method. -->
+      <p class="layer-description" style="margin-top:0">
+        Rakennuksen kerrosala on jaettu tonteille sen mukaan, kuinka suuri osa rakennuksen
+        pohjasta on kunkin tontin puolella. Jos rekisteristä puuttuu kerrosala, se on
+        arvioitu pohjapinta-alasta; alle 40 m² rakennukset (vajat, katokset) on jätetty pois.
+      </p>
+      <p class="layer-description">
+        Käyttötarkoitus on seudullinen luokitus (SeutuRAMAVA), ei virallinen kaavamerkintä.
+        Rakenteilla olevat rakennukset puuttuvat aineistosta, joten uusien alueiden
+        työmaatontit näkyvät tyhjinä. Tontin rakennusoikeus voi myös olla jo käytetty
+        tavalla, jota rekisteri ei näytä. Kartta on suuntaa antava, ei tonttitarjous.
+      </p>
+      <p class="layer-description">
+        <a href="esikasittely.py">Esikäsittelyskripti (Python)</a>
+      </p>
+    </section>
+  </div>
+
+  <footer>
+    Aineistot: Helsingin kaavayksiköt ja Helsingin rakennukset, Helsingin kaupunki,
+    kaupunkimittauspalvelut (CC BY 4.0), haettu 2.12.2026. Ilmakuva: Helsingin kaupunki.
+    Taustakartta © OpenStreetMap-tekijät.
+  </footer>
+
+  <script>
+    // =====================================================================
+    // 0. SETTINGS you may want to edit
+    // =====================================================================
+
+    var DATA_URL = 'data/tontit.geojson';   // made by esikasittely.py
+
+    // Land-use classes (SeutuRAMAVA codes) and their names
+    var CLASSES = [
+      { key: 'AK', label: 'Asuinkerrostalot' },
+      { key: 'AP', label: 'Asuinpientalot' },
+      { key: 'K',  label: 'Liike ja toimisto' },
+      { key: 'T',  label: 'Teollisuus ja varasto' },
+      { key: 'C',  label: 'Keskustatoiminnot' },
+      { key: 'Y',  label: 'Julkiset rakennukset' }
+    ];
+
+    // Colour classes. One hue (blue), light -> dark = little -> a lot.
+    var BLUES = ['#b6d5f8', '#6aabf1', '#257de0', '#1757ac', '#0e3d7e'];
+    var GREY = '#cfcfcf';   // plots that do not match the filters
+
+    var MODES = {
+      vapaa: {   // unused building right in floor-area square metres
+        value: function (p) { return p.vapaa; },
+        breaks: [500, 2000, 5000, 20000],
+        unit: 'k-m²'
+      },
+      osuus: {   // unused share of the building right, %
+        value: function (p) { return Math.max(0, 100 - (p.kaytto || 0)); },
+        breaks: [20, 40, 60, 80],
+        unit: '%'
+      }
+    };
+
+    // =====================================================================
+    // 1. Small helper functions
+    // =====================================================================
+
+    function fmt(n) { return Number(n).toLocaleString('fi-FI', { maximumFractionDigits: 1 }); }
+
+    function esc(text) {
+      return String(text).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    function className(key) {
+      var c = CLASSES.find(function (c) { return c.key === key; });
+      return c ? c.label : key;
+    }
+
+    function setStatus(text, isError) {
+      var el = document.getElementById('status');
+      el.textContent = text;
+      el.className = isError ? 'status error' : 'status';
+    }
+
+    // =====================================================================
+    // 2. The map and the basemaps
+    // =====================================================================
+
+    // A shared canvas draws all 31 000 plots much faster than separate shapes would.
+    var map = L.map('map', { renderer: L.canvas({ padding: 0.3 }) })
+      .setView([60.19, 24.98], 12);
+
+    var basemaps = {
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }),
+      ortho: L.tileLayer.wms('https://kartta.hel.fi/ws/geoserver/avoindata/wms', {
+        layers: 'avoindata:Ortoilmakuva',
+        format: 'image/png',
+        transparent: true,
+        maxZoom: 19,
+        attribution: 'Ilmakuva: Helsingin kaupunki'
+      })
+    };
+    var currentBase = 'osm';
+    basemaps.osm.addTo(map);
+    map.attributionControl.addAttribution('Kaavayksiköt ja rakennukset: Helsingin kaupunki (CC BY 4.0)');
+
+    // =====================================================================
+    // 3. Filters: which plots are "selected"
+    // =====================================================================
+
+    var filters = {
+      classes: {},          // e.g. { AK: true, AP: true, ... }
+      minVapaa: 1000,
+      onlyEmpty: false,
+      hideEstimated: false,
+      showRest: true
+    };
+    CLASSES.forEach(function (c) { filters.classes[c.key] = true; });
+
+    var colorMode = 'vapaa';
+
+    function matches(p) {
+      if (!filters.classes[p.luokka]) return false;
+      if (p.vapaa < filters.minVapaa) return false;
+      if (filters.onlyEmpty && p.rak > 0) return false;
+      if (filters.hideEstimated && p.arvio) return false;
+      return true;
+    }
+
+    function colorFor(p) {
+      var mode = MODES[colorMode];
+      var v = mode.value(p);
+      for (var i = 0; i < mode.breaks.length; i++) {
+        if (v <= mode.breaks[i]) return BLUES[i];
+      }
+      return BLUES[BLUES.length - 1];
+    }
+
+    // The style of one plot. Plots that are hidden get no fill and no outline.
+    function plotStyle(feature) {
+      var p = feature.properties;
+      var strong = map.getZoom() >= 15;
+      if (p._match) {
+        return { fillColor: colorFor(p), fillOpacity: currentBase === 'ortho' ? 0.85 : 0.8,
+                 color: '#ffffff', weight: strong ? 1 : 0.4, opacity: 0.9 };
+      }
+      if (filters.showRest) {
+        return { fillColor: GREY, fillOpacity: currentBase === 'ortho' ? 0.35 : 0.45,
+                 color: '#ffffff', weight: strong ? 0.8 : 0, opacity: 0.8 };
+      }
+      return { fillOpacity: 0, opacity: 0, weight: 0 };
+    }
+
+    // =====================================================================
+    // 4. Legend, results and the plot card
+    // =====================================================================
+
+    function renderLegend() {
+      var mode = MODES[colorMode];
+      var b = mode.breaks;
+      var labels = ['≤ ' + fmt(b[0])];
+      for (var i = 1; i < b.length; i++) labels.push(fmt(b[i - 1]) + ' – ' + fmt(b[i]));
+      labels.push('> ' + fmt(b[b.length - 1]));
+      var html = '<ul>';
+      labels.forEach(function (l, i) {
+        html += '<li><span class="swatch" style="background:' + BLUES[i] + '"></span>' + l + ' ' + mode.unit + '</li>';
+      });
+      if (filters.showRest) html += '<li><span class="swatch" style="background:' + GREY + '"></span>Ei vastaa suodattimia</li>';
+      document.getElementById('legend').innerHTML = html + '</ul>';
+    }
+
+    function plotCard(p) {
+      var used = Math.min(100, p.kaytto || 0);
+      var rows = [
+        ['Käyttötarkoitus', p.luokka + ' – ' + className(p.luokka)],
+        ['Tontin pinta-ala', fmt(p.ala) + ' m²'],
+        ['Tonttitehokkuus (e)', p.et === null ? '–' : fmt(p.et)],
+        ['Rakennusoikeus', fmt(p.ro) + ' k-m²'],
+        ['Rakennettu', fmt(p.rak) + ' k-m²']
+      ];
+      if (p.rak_lkm) rows.push(['Rakennuksia', p.rak_lkm]);
+      if (p.vanhin) rows.push(['Vanhin rakennus', p.vanhin]);
+      if (p.kerroksia) rows.push(['Kerroksia enintään', p.kerroksia]);
+
+      var html = '<div class="card"><h3>' + esc(p.osoite ? p.osoite.replace(/ \d{5} Helsinki$/, '') : 'Ei osoitetta') + '</h3>' +
+        '<div class="sub">Kaavayksikkö ' + esc(p.tunnus) + (p.kaava ? ', kaava ' + esc(p.kaava) : '') + '</div><table>';
+      rows.forEach(function (r) { html += '<tr><td>' + r[0] + '</td><td>' + esc(r[1]) + '</td></tr>'; });
+      html += '<tr class="big"><td>Vapaata</td><td>' + fmt(p.vapaa) + ' k-m²</td></tr></table>' +
+        '<div class="bar" title="Käytetty osuus rakennusoikeudesta"><div style="width:' + used + '%"></div></div>' +
+        '<div style="font-size:12px;color:#555">Rakennusoikeudesta käytetty ' + fmt(p.kaytto || 0) + ' %</div>';
+      if (p.arvio) html += '<div class="note">Osa kerrosalasta on arvioitu rakennuksen pohjapinta-alasta.</div>';
+      return html + '</div>';
+    }
+
+    var plotsLayer = null;
+    var allFeatures = [];
+    var selected = [];      // plots matching the filters, biggest first
+    var highlight = null;   // orange outline around the clicked plot
+
+    function showPlot(feature, latlng) {
+      if (highlight) map.removeLayer(highlight);
+      highlight = L.geoJSON(feature, {
+        interactive: false,
+        style: { color: '#ff6a00', weight: 3, fill: false }
+      }).addTo(map);
+      L.popup({ maxWidth: 300 })
+        .setLatLng(latlng || highlight.getBounds().getCenter())
+        .setContent(plotCard(feature.properties))
+        .openOn(map);
+    }
+
+    function renderResults() {
+      var sum = selected.reduce(function (s, f) { return s + f.properties.vapaa; }, 0);
+      document.getElementById('stat-count').textContent = fmt(selected.length);
+      document.getElementById('stat-sum').textContent = fmt(Math.round(sum));
+
+      var html = '';
+      selected.slice(0, 10).forEach(function (f, i) {
+        var p = f.properties;
+        var addr = p.osoite ? p.osoite.replace(/ \d{5} Helsinki$/, '') : 'Kaavayksikkö ' + p.tunnus;
+        html += '<li tabindex="0" data-i="' + i + '"><span class="addr">' + esc(p.luokka) + ' · ' + esc(addr) +
+                '</span><span class="v">' + fmt(p.vapaa) + ' k-m²</span></li>';
+      });
+      var list = document.getElementById('top');
+      list.innerHTML = html || '<li>Ei tontteja näillä suodattimilla.</li>';
+    }
+
+    function renderClassCounts() {
+      CLASSES.forEach(function (c) {
+        var n = allFeatures.filter(function (f) {
+          var p = f.properties;
+          return p.luokka === c.key && p.vapaa >= filters.minVapaa &&
+                 !(filters.onlyEmpty && p.rak > 0) && !(filters.hideEstimated && p.arvio);
+        }).length;
+        document.getElementById('n-' + c.key).textContent = fmt(n);
+      });
+    }
+
+    // Re-check every plot against the filters and redraw
+    function update() {
+      selected = [];
+      allFeatures.forEach(function (f) {
+        f.properties._match = matches(f.properties);
+        if (f.properties._match) selected.push(f);
+      });
+      selected.sort(function (a, b) { return b.properties.vapaa - a.properties.vapaa; });
+      if (plotsLayer) plotsLayer.setStyle(plotStyle);
+      renderLegend();
+      renderResults();
+      renderClassCounts();
+    }
+
+    // =====================================================================
+    // 5. CSV download of the filtered plots
+    // =====================================================================
+
+    function downloadCSV() {
+      var cols = ['tunnus', 'osoite', 'luokka', 'kaava', 'ala', 'ro', 'et', 'rak', 'vapaa', 'kaytto', 'rak_lkm', 'vanhin', 'arvio'];
+      var lines = [cols.join(';')];
+      selected.forEach(function (f) {
+        lines.push(cols.map(function (c) {
+          var v = f.properties[c];
+          if (v === null || v === undefined) return '';
+          if (typeof v === 'boolean') return v ? 'kyllä' : 'ei';
+          if (typeof v === 'number') return String(v).replace('.', ',');   // Finnish Excel
+          return '"' + String(v).replace(/"/g, '""') + '"';
+        }).join(';'));
+      });
+      // "﻿" tells Excel the file is UTF-8, so ä and ö show correctly
+      var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tontit_suodatettu.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    // =====================================================================
+    // 6. Connecting the controls
+    // =====================================================================
+
+    // Class checkboxes are created from the CLASSES list
+    var classBox = document.getElementById('classes');
+    CLASSES.forEach(function (c) {
+      var label = document.createElement('label');
+      label.innerHTML = '<input type="checkbox" checked value="' + c.key + '"> ' + c.key + ' ' + c.label +
+                        '<span class="n" id="n-' + c.key + '"></span>';
+      label.querySelector('input').addEventListener('change', function (e) {
+        filters.classes[c.key] = e.target.checked;
+        update();
+      });
+      classBox.appendChild(label);
+    });
+
+    document.getElementById('min-vapaa').addEventListener('change', function (e) {
+      filters.minVapaa = Number(e.target.value);
+      update();
+    });
+    document.getElementById('only-empty').addEventListener('change', function (e) {
+      filters.onlyEmpty = e.target.checked; update();
+    });
+    document.getElementById('hide-estimated').addEventListener('change', function (e) {
+      filters.hideEstimated = e.target.checked; update();
+    });
+    document.getElementById('show-rest').addEventListener('change', function (e) {
+      filters.showRest = e.target.checked; update();
+    });
+
+    document.querySelectorAll('input[name="colormode"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked) return;
+        colorMode = radio.value;
+        if (plotsLayer) plotsLayer.setStyle(plotStyle);
+        renderLegend();
+      });
+    });
+
+    document.querySelectorAll('input[name="basemap"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked) return;
+        map.removeLayer(basemaps[currentBase]);
+        currentBase = radio.value;
+        basemaps[currentBase].addTo(map);
+        if (plotsLayer) plotsLayer.setStyle(plotStyle);
+      });
+    });
+
+    // Top-10 list: click (or Enter) zooms to the plot
+    function openFromList(li) {
+      var f = selected[Number(li.dataset.i)];
+      if (!f) return;
+      var bounds = L.geoJSON(f).getBounds();
+      map.fitBounds(bounds, { maxZoom: 17, padding: [40, 40] });
+      showPlot(f, bounds.getCenter());
+    }
+    document.getElementById('top').addEventListener('click', function (e) {
+      var li = e.target.closest('li[data-i]'); if (li) openFromList(li);
+    });
+    document.getElementById('top').addEventListener('keydown', function (e) {
+      var li = e.target.closest('li[data-i]');
+      if (li && e.key === 'Enter') openFromList(li);
+    });
+
+    document.getElementById('download').addEventListener('click', downloadCSV);
+
+    // Outlines are drawn only when zoomed in (keeps the zoomed-out map fast and calm)
+    var wasStrong = false;
+    map.on('zoomend', function () {
+      var strong = map.getZoom() >= 15;
+      if (strong !== wasStrong && plotsLayer) plotsLayer.setStyle(plotStyle);
+      wasStrong = strong;
+    });
+
+    // =====================================================================
+    // 7. Load the data and start
+    // =====================================================================
+
+    async function start() {
+      try {
+        var response = await fetch(DATA_URL);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        var data = await response.json();
+        allFeatures = data.features;
+        allFeatures.forEach(function (f) { f.properties._match = matches(f.properties); });
+
+        plotsLayer = L.geoJSON(data, { style: plotStyle }).addTo(map);
+
+        // Click: open the plot card, but only for plots that are visible
+        plotsLayer.on('click', function (e) {
+          var p = e.layer.feature.properties;
+          if (!p._match && !filters.showRest) return;
+          showPlot(e.layer.feature, e.latlng);
+        });
+
+        update();
+        setStatus(fmt(allFeatures.length) + ' tonttia ladattu.');
+      } catch (err) {
+        console.error(err);
+        setStatus('Aineiston lataus epäonnistui. Tarkista, että tiedosto ' + DATA_URL + ' on GitHubissa.', true);
+      }
+    }
+
+    renderLegend();
+    start();
+  </script>
+</body>
+</html>
