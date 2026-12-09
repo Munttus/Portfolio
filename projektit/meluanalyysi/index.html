@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Katajanokan melumalli</title>
+<meta name="claude:search" content="Interaktiivinen tieliikennemelukartta Helsingin Katajanokalta. Liukusäätimillä muutetaan sähköautojen osuutta, nopeusrajoituksia ja liikennemäärää, ja kartta laskee Lden-melutason uudelleen jokaiseen laskentapisteeseen. Itse piirretty meluvyöhykekartta 5 dB:n luokin, muutosnäkymä ja selitys siitä, miksi rengasmelu hallitsee. Melulaskelma, meluselvitys, skenaariotyökalu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kaupungin meluselvitys, sanomalehden grafiikkadeskin tarkkuudella – tulos ensin.
+   IDEA: painettu meluvyöhykekartta 5 dB:n väriluokin, jonka lähtötietoja voi säätää.
+   PICTURE: itse piirretty Katajanokan kartta: laskentaruudut, rakennukset, kadut.
+   COLOUR & TYPE: meluluokkien vakiovärit (vihreä→keltainen→oranssi→punainen→violetti) viileällä valkoisella; Barlow kuin liikennemerkeissä.
+   LAYOUT: otsikko ja luvut, kartta + säätimet rinnakkain, sitten selitys ja menetelmä. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f6,#10171c);--ink:light-dark(#14222b,#e6edf1);--mut:light-dark(#5b6b75,#93a3ad);--line:light-dark(#d5dde2,#26343d);--card:light-dark(#ffffff,#16212a);--bld:light-dark(#22323d,#c4d0d8);--acc:#c81e3b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:300px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.head h1{font-size:clamp(32px,4.6vw,50px);max-width:20ch}
+.dek{max-width:62ch;margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 28px;margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+.kpi b{display:block;font:600 clamp(28px,3.4vw,38px)/1.1 "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi i{font-style:normal;font-size:14px;font-weight:600;white-space:nowrap}
+.dn{color:light-dark(#1764a8,#7cb8ee)}.up{color:var(--acc)}
+</style>
+<header class="band head"><div class="wrap">
+  <h1>Sähköautot ja 30 km/h hiljentäisivät Katajanokkaa vain noin kaksi desibeliä</h1>
+  <p class="dek">Tieliikennemelu (L<sub>den</sub>) 6 525 laskentapisteessä 4 metrin korkeudella. Rakennukset varjostavat oikeilla korkeuksillaan. Muuta liikennettä säätimillä, niin kartta lasketaan uudelleen jokaiseen pisteeseen.</p>
+  <div class="kpis" id="kpis" aria-live="polite">
+    <div class="kpi"><b id="k55">–</b><span>pinta-alaa yli 55 dB</span> <i id="k55d"></i></div>
+    <div class="kpi"><b id="k65">–</b><span>pinta-alaa yli 65 dB</span> <i id="k65d"></i></div>
+    <div class="kpi"><b id="kmed">–</b><span>muutos nykytilaan, mediaanipiste</span></div>
+    <div class="kpi"><b id="kmax">–</b><span>kovin taso, Kanavakadun varrella</span></div>
+  </div>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
+#map{position:relative;width:100%;aspect-ratio:1246/819;touch-action:manipulation}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:10px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend em{width:18px;height:12px;border-radius:2px;display:inline-block;border:1px solid var(--line)}
+.views{display:flex;gap:6px;margin-bottom:10px}
+.ctrl{display:grid;gap:22px}
+.ctrl label{display:block;font-weight:600}
+.ctrl .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ctrl output{font:600 20px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.ctrl small{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+button{font:500 15px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main class="band" style="padding-top:0"><div class="wrap main">
+  <section>
+    <div class="views" role="group" aria-label="Näkymä">
+      <button id="vLev" aria-pressed="true">Melutaso</button>
+      <button id="vDif" aria-pressed="false">Muutos nykytilaan</button>
+    </div>
+    <div class="mapbox">
+      <div id="map"><canvas id="cv"></canvas><div id="load">Ladataan laskentatuloksia…</div><div id="tip"></div><i id="probe" style="position:absolute;width:0;height:0;color:var(--bld);background:var(--ink)"></i></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+  <aside class="ctrl" aria-label="Skenaario">
+    <div>
+      <div class="row"><label for="ev">Sähköautojen osuus</label><output id="evO"></output></div>
+      <input type="range" id="ev" min="0" max="100" step="10" value="0">
+      <small>Henkilö- ja pakettiautoista. Sähköautolta lasketaan vain rengasmelu.</small>
+    </div>
+    <div>
+      <div class="row"><label for="s30">Nopeus tonttikaduilla</label><output id="s30O"></output></div>
+      <input type="range" id="s30" min="20" max="50" step="10" value="30">
+      <small>Nykytila 30 km/h. Laivastokatu, Satamakatu, Luotsikatu ja muut.</small>
+    </div>
+    <div>
+      <div class="row"><label for="s40">Nopeus kokoojakaduilla</label><output id="s40O"></output></div>
+      <input type="range" id="s40" min="20" max="50" step="10" value="40">
+      <small>Nykytila 40 km/h. Kanavakatu, Katajanokanranta ja Katajanokan laituri.</small>
+    </div>
+    <div>
+      <div class="row"><label for="fl">Liikennemäärä</label><output id="flO"></output></div>
+      <input type="range" id="fl" min="-50" max="50" step="10" value="0">
+      <small>Kaikilla kaduilla, ajoneuvojakauma ennallaan.</small>
+    </div>
+    <div class="presets" role="group" aria-label="Valmiit skenaariot">
+      <button data-p="0,30,40,0">Nykytila</button>
+      <button data-p="0,30,30,0">Kaikki 30 km/h</button>
+      <button data-p="100,30,40,0">Kaikki sähköllä</button>
+      <button data-p="100,30,30,0">Molemmat</button>
+      <button data-p="0,30,40,-50">Puolet liikenteestä</button>
+    </div>
+  </aside>
+</div></main>
+
+<style>
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:center;border-top:1px solid var(--line)}
+@media(max-width:800px){.why{grid-template-columns:minmax(0,1fr)}}
+.why h2{font-size:clamp(26px,3vw,34px)}
+.why p{max-width:60ch}
+#chart{min-height:300px}
+#chart text{font:13px Barlow,sans-serif;fill:var(--mut)}
+#chart .lab{font-weight:600}
+</style>
+<section class="band"><div class="wrap why">
+  <div>
+    <h2>Kaupunkinopeuksilla rengas on moottoria äänekkäämpi</h2>
+    <p>CNOSSOS-EU-mallissa auton melu jaetaan renkaan ja tienpinnan väliseen <b>rengasmeluun</b> ja moottorin ja pakoputken <b>voimalinjameluun</b>. Sähköauto poistaa käytännössä vain jälkimmäisen. Katajanokan 30–40 km/h:n nopeuksilla rengasmelu on jo 2–5 dB voimakkaampaa, joten sähköistys hiljentää yksittäistä henkilöautoa vain 1–2 dB.</p>
+    <p>Raskas liikenne ja moottoripyörät jäävät lisäksi ennalleen. Nopeuden laskeminen hiljentää molempia äänilähteitä. Liikennemäärän puolittaminen on laskennallisesti aina −3 dB.</p>
+  </div>
+  <div class="fig" id="chart"><svg id="csv" role="img" aria-label="Henkilöauton A-painotettu äänitehotaso nopeuden funktiona: rengasmelu, voimalinjamelu ja yhteensä"></svg></div>
+</div></section>
+
+<style>
+.meth{border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 40px}
+.meth h2{font-size:26px;grid-column:1/-1;margin-bottom:6px}
+.meth h3{font-size:19px;margin:0 0 6px}
+.meth ul{margin:0;padding-left:18px}.meth li{margin:3px 0}
+footer{font-size:14px}
+</style>
+<section class="band"><div class="wrap meth">
+  <h2>Miten tämä on laskettu</h2>
+  <div>
+    <h3>Malli</h3>
+    <ul>
+      <li>Päästö: CNOSSOS-EU (2020) -kertoimet oktaavikaistoittain, ajoneuvoluokat henkilöautot, keskiraskaat, raskaat ja moottoripyörät.</li>
+      <li>Leviäminen: etäisyysvaimennus, ilman absorptio, kova maanpinta sekä diffraktio rakennusten yli, laskettuna rakennusten korkeusprofiilista jokaiselle lähde–piste-parille.</li>
+      <li>Rakennusten vaimennus lasketaan kerran Pythonilla. Selain laskee päästön uudelleen säätimien mukaan ja summaa tulokset.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Oletukset</h3>
+    <ul>
+      <li>Rakennuksen korkeus kerrosluku × 3 m. 421 osalta kerrosluku puuttui, joten se on oletettu.</li>
+      <li>Vuorokausiliikenne jaettu: päivä 78 %, ilta 14 %, yö 8 %.</li>
+      <li>Nopeusrajoitukset päätelty katuluokasta.</li>
+      <li>Nopeus = nopeusrajoitus. Päästökaavaa ei käytetä alle 20 km/h.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Rajoitukset</h3>
+    <ul>
+      <li>Yksinkertaistettu seulontamalli, ei virallinen meluselvitys.</li>
+      <li>Julkisivuheijastukset puuttuvat, joten katukuilut näyttävät 1–3 dB todellista hiljaisemmilta.</li>
+      <li>Raitiovaunut ja laivaterminaalin liikenne eivät ole mukana.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Aineistot</h3>
+    <ul>
+      <li>Liikennemäärät: Helsingin kaupunki, avoindata (WFS).</li>
+      <li>Rakennukset ja kerrosluvut: HSY (WFS).</li>
+      <li>Päästökertoimet: CNOSSOS-EU, NoiseModelling-projektin taulukot.</li>
+    </ul>
+  </div>
+</div></section>
+<footer class="band mut" style="padding-top:0"><div class="wrap"><p><a href="../../index.html" style="color:inherit">← Takaisin etusivulle</a></p>Portfoliotyö · mallinnus ja kartta: oma Python- ja JavaScript-toteutus · joulukuu 2026</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LEV=[[45,'transparent','alle 45'],[50,'#cfe8b0','45–50'],[55,'#fbe38c','50–55'],[60,'#ffb04f','55–60'],[65,'#f2683a','60–65'],[70,'#c81e3b','65–70'],[999,'#6b1650','yli 70']];
+const DIF=[[-3,'#1f4e96','alle −3'],[-2,'#3f7fc4','−3…−2'],[-1,'#7fb2e0','−2…−1'],[-0.25,'#c7def2','−1…0'],[0.25,'transparent','ei muutosta'],[1,'#f6c3b3','0…+1'],[2,'#ec7f62','+1…+2'],[99,'#c81e3b','yli +2']];
+const st={ev:0,s30:30,s40:40,fl:0,view:'lev'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('kn-melu')||'{}'))}catch(e){}
+let M,S,N=0,T,base,cur,X,Y,idx=new Map(),minX=1e9,minY=1e9;
+
+const lwBands=(c,v,ev)=>{v=Math.max(v,20);return c.ar.map((ar,b)=>{
+  const R=c.ar.some(a=>a)?10**((ar+c.br[b]*Math.log10(v/70))/10):0;
+  const P=10**((c.ap[b]+c.bp[b]*(v-70)/70)/10);return (1-ev)*(R+P)+ev*R})};
+function compute(s){
+  const sp=[s.s30,s.s40],nb=8,E=new Float64Array(2*4*nb);
+  sp.forEach((v,g)=>M.cats.forEach((cat,c)=>{const lw=lwBands(M.coef[cat],v,cat==='LV'?s.ev/100:0),vv=Math.max(v,20);
+    lw.forEach((w,b)=>E[(g*4+c)*nb+b]=w/(1000*vv)*10**(M.aw[b]/10))}));
+  const k=M.den*(1+s.fl/100),out=new Float32Array(N);
+  for(let i=0;i<N;i++){let t=0;const o=i*64;for(let j=0;j<64;j++)t+=T[o+j]*E[j];out[i]=10*Math.log10(t*k+1e-12)}
+  return out}
+
+const cv=$('cv'),ctx=cv.getContext('2d');let sc=1,dpr=1;
+function color(i){if(st.view==='lev'){const v=cur[i];for(const l of LEV)if(v<l[0])return l[1]}
+  else{const d=cur[i]-base[i];for(const l of DIF)if(d<l[0])return l[1]}return 'transparent'}
+function draw(){
+  if(!M)return;const box=$('map').getBoundingClientRect();dpr=devicePixelRatio||1;
+  cv.width=box.width*dpr;cv.height=box.height*dpr;sc=box.width/M.w;
+  ctx.setTransform(dpr*sc,0,0,-dpr*sc,0,dpr*box.height);ctx.clearRect(0,0,M.w,M.h);
+  for(let i=0;i<N;i++){const c=color(i);if(c==='transparent')continue;ctx.fillStyle=c;ctx.fillRect(X[i]-5,Y[i]-5,10.4,10.4)}
+  const pr=$('probe'),cs=getComputedStyle(pr);ctx.fillStyle=cs.color;
+  ctx.beginPath();for(const b of S.buildings)for(const r of b.r){r.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath()}ctx.fill();
+  ctx.strokeStyle=cs.backgroundColor;ctx.globalAlpha=.55;ctx.lineWidth=1.1/sc;ctx.beginPath();
+  for(const r of S.roads)r.c.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.globalAlpha=1}
+function legend(){const L=st.view==='lev'?LEV:DIF;$('legend').innerHTML=(st.view==='lev'?'<b>L<sub>den</sub> dB</b>':'<b>Muutos dB</b>')+
+  L.filter(l=>l[1]!=='transparent').map(l=>`<span><em style="background:${l[1]}"></em>${l[2]}</span>`).join('')}
+const fmt=(v,d=1)=>v.toLocaleString('fi-FI',{minimumFractionDigits:d,maximumFractionDigits:d});
+function kpis(){
+  const area=(a,th)=>{let n=0;for(const v of a)if(v>=th)n++;return n*M.grid_m**2/1e4};
+  for(const th of [55,65]){const a=area(cur,th),b0=area(base,th),d=a-b0;
+    $('k'+th).textContent=fmt(a)+' ha';const e=$('k'+th+'d');e.textContent=Math.abs(d)<0.05?'ennallaan':(d<0?'−':'+')+fmt(Math.abs(d))+' ha';e.className=d<-0.05?'dn':d>0.05?'up':'mut'}
+  const dl=Array.from(cur,(v,i)=>v-base[i]).sort((a,b)=>a-b),md=dl[N>>1];
+  $('kmed').textContent=(md<-0.05?'−':md>0.05?'+':'±')+fmt(Math.abs(md))+' dB';$('kmed').className=md<-0.05?'dn':md>0.05?'up':'';
+  let mx=-1;for(const v of cur)mx=Math.max(mx,v);$('kmax').textContent=fmt(mx)+' dB'}
+function sync(){
+  for(const k of ['ev','s30','s40','fl'])$(k).value=st[k];
+  $('evO').textContent=st.ev+' %';$('s30O').textContent=st.s30+' km/h';$('s40O').textContent=st.s40+' km/h';
+  $('flO').textContent=(st.fl>0?'+':st.fl<0?'−':'±')+Math.abs(st.fl)+' %';
+  $('vLev').setAttribute('aria-pressed',st.view==='lev');$('vDif').setAttribute('aria-pressed',st.view==='dif');
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===[st.ev,st.s30,st.s40,st.fl].join(',')));
+  try{localStorage.setItem('kn-melu',JSON.stringify(st))}catch(e){}}
+function update(){sync();if(!M)return;cur=compute(st);kpis();legend();draw()}
+
+for(const k of ['ev','s30','s40','fl'])$(k).addEventListener('input',e=>{st[k]=+e.target.value;update()});
+$('vLev').onclick=()=>{st.view='lev';update()};$('vDif').onclick=()=>{st.view='dif';update()};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const[a,c,d,f]=b.dataset.p.split(',').map(Number);Object.assign(st,{ev:a,s30:c,s40:d,fl:f});update()});
+
+$('map').addEventListener('pointermove',e=>{if(!M)return;const r=$('map').getBoundingClientRect();
+  const x=(e.clientX-r.left)/sc,y=M.h-(e.clientY-r.top)/sc,i=idx.get(Math.round((x-minX)/10)+','+Math.round((y-minY)/10)),tp=$('tip');
+  if(i===undefined){tp.style.display='none';return}const d=cur[i]-base[i];
+  tp.innerHTML=`<b>${fmt(cur[i])} dB</b> L<sub>den</sub>${Math.abs(d)>=0.05?` · ${d<0?'−':'+'}${fmt(Math.abs(d))} dB`:''}`;
+  tp.style.display='block';tp.style.left=Math.min(e.clientX-r.left+12,r.width-150)+'px';tp.style.top=(e.clientY-r.top+12)+'px'});
+$('map').addEventListener('pointerleave',()=>$('tip').style.display='none');
+new ResizeObserver(()=>draw()).observe($('map'));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+new MutationObserver(()=>{draw();chart()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+async function getJSON(url,label){const r=await fetch(url);const rd=r.body.getReader();let got=0,parts=[];
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent=`Ladataan ${label}… ${fmt(got/1e6)} Mt`}
+  return JSON.parse(await new Blob(parts).text())}
+(async()=>{try{
+  S=await getJSON('data/scene.json','karttaa');M=S.meta;
+  const R=await getJSON('data/receivers.json','laskentatuloksia');N=R.length;
+  T=new Float64Array(N*64);X=new Float32Array(N);Y=new Float32Array(N);
+  R.forEach((r,i)=>{X[i]=r[0];Y[i]=r[1];for(let j=0;j<64;j++){const v=r[2+j];T[i*64+j]=v==null?0:10**v}minX=Math.min(minX,r[0]);minY=Math.min(minY,r[1])});
+  for(let i=0;i<N;i++)idx.set(Math.round((X[i]-minX)/10)+','+Math.round((Y[i]-minY)/10),i);
+  base=compute({ev:0,s30:30,s40:40,fl:0});$('load').remove();update();chart()
+}catch(e){$('load').textContent='Laskentatulosten lataus epäonnistui.'}})();
+
+function chart(){if(!M)return;const s=$('csv'),W=s.clientWidth,H=s.clientHeight,c=M.coef.LV,narrow=W<520;
+  const sum=a=>10*Math.log10(a.reduce((t,v,b)=>t+v*10**(M.aw[b]/10),0));
+  const vs=[];for(let v=20;v<=80;v+=2)vs.push(v);
+  const ser=[['Rengasmelu',v=>sum(lwBands({...c,ap:c.ap.map(()=>-99)},v,0)),'#1764a8'],
+    ['Moottori',v=>sum(lwBands({...c,ar:c.ar.map(()=>0)},v,0)),'#ff8f3a'],
+    ['Yhteensä',v=>sum(lwBands(c,v,0)),'#c81e3b']];
+  const ys=ser.map(([,f])=>vs.map(f)),lo=Math.floor(Math.min(...ys.flat())/5)*5,hi=Math.ceil(Math.max(...ys.flat())/5)*5;
+  const p={l:40,r:narrow?10:120,t:30,b:30},x=v=>p.l+(v-20)/60*(W-p.l-p.r),y=d=>H-p.b-(d-lo)/(hi-lo)*(H-p.t-p.b);
+  let g=`<rect x="${x(30)}" y="${p.t}" width="${x(40)-x(30)}" height="${H-p.t-p.b}" fill="var(--line)" opacity=".6"/><text x="${x(35)}" y="${p.t-6}" text-anchor="middle">Katajanokka</text>`;
+  for(let d=lo;d<=hi;d+=5)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(d)}" y2="${y(d)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(d)+4}" text-anchor="end">${d}</text>`;
+  for(let v=20;v<=80;v+=narrow?20:10)g+=`<text x="${x(v)}" y="${H-p.b+18}" text-anchor="${v===80?'end':'middle'}">${v===80?v+' km/h':v}</text>`;
+  g+=`<text x="${p.l-34}" y="14">dB(A) per auto</text>`;
+  ser.forEach(([n,,col],k)=>{g+=`<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${vs.map((v,i)=>x(v)+','+y(ys[k][i])).join(' ')}"/>`;
+    if(!narrow)g+=`<text class="lab" x="${W-p.r+8}" y="${y(ys[k].at(-1))+4+(k===2?-8:k===0?8:0)}" style="fill:${col}">${n}</text>`});
+  s.innerHTML=g;$('chart').title='dB(A), äänitehotaso per auto';
+  if(narrow)s.insertAdjacentHTML('beforeend',ser.map(([n,,col],k)=>`<text class="lab" text-anchor="end" x="${W-p.r}" y="${H-p.b-46+k*16}" style="fill:${col}">${n}</text>`).join(''))}
+new ResizeObserver(()=>chart()).observe($('chart'));
+sync();
+}
+</script>
+</body>
+</html>
