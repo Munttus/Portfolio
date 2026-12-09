@@ -27,20 +27,18 @@ h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;l
 <body>
 
 <style>
-.head h1{font-size:clamp(32px,4.6vw,50px);max-width:20ch}
+.head h1{font-size:clamp(32px,4.6vw,50px);max-width:28ch}
 .dek{max-width:62ch;margin:14px 0 0;font-size:17px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 28px;margin-top:26px;border-top:1px solid var(--line);padding-top:16px}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 56px;margin-top:26px}
 .kpi b{display:block;font:600 clamp(28px,3.4vw,38px)/1.1 "Barlow Semi Condensed",sans-serif;white-space:nowrap}
 .kpi span{font-size:14px;color:var(--mut)}
 .kpi i{font-style:normal;font-size:14px;font-weight:600;white-space:nowrap}
 .dn{color:light-dark(#1764a8,#7cb8ee)}.up{color:var(--acc)}
 </style>
 <header class="band head"><div class="wrap">
-  <h1>Sähköautot ja 30 km/h hiljentäisivät Katajanokkaa vain noin kaksi desibeliä</h1>
+  <h1>Sähköautojen ja nopeusrajoitusten vaikutus kantakaupungin liikennemeluun</h1>
   <p class="dek">Tieliikennemelu (L<sub>den</sub>) 6 525 laskentapisteessä 4 metrin korkeudella. Rakennukset varjostavat oikeilla korkeuksillaan. Muuta liikennettä säätimillä, niin kartta lasketaan uudelleen jokaiseen pisteeseen.</p>
   <div class="kpis" id="kpis" aria-live="polite">
-    <div class="kpi"><b id="k55">–</b><span>pinta-alaa yli 55 dB</span> <i id="k55d"></i></div>
-    <div class="kpi"><b id="k65">–</b><span>pinta-alaa yli 65 dB</span> <i id="k65d"></i></div>
     <div class="kpi"><b id="kmed">–</b><span>muutos nykytilaan, mediaanipiste</span></div>
     <div class="kpi"><b id="kmax">–</b><span>kovin taso, Kanavakadun varrella</span></div>
   </div>
@@ -49,7 +47,7 @@ h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;l
 <style>
 .main{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:28px;align-items:start}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
-.mapbox{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px}
+.mapbox{background:var(--card);border-radius:6px;padding:10px}
 #map{position:relative;width:100%;aspect-ratio:1246/819;touch-action:manipulation}
 #map canvas{position:absolute;inset:0;width:100%;height:100%}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
@@ -112,7 +110,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </div></main>
 
 <style>
-.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:center;border-top:1px solid var(--line)}
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:center}
 @media(max-width:800px){.why{grid-template-columns:minmax(0,1fr)}}
 .why h2{font-size:clamp(26px,3vw,34px)}
 .why p{max-width:60ch}
@@ -130,10 +128,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </div></section>
 
 <style>
-.meth{border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 40px}
+.meth{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 40px}
 .meth h2{font-size:26px;grid-column:1/-1;margin-bottom:6px}
 .meth h3{font-size:19px;margin:0 0 6px}
-.meth ul{margin:0;padding-left:18px}.meth li{margin:3px 0}
+.meth ul{margin:0;padding-left:18px}.meth a{color:inherit;text-underline-offset:2px}.meth li{margin:3px 0}
 footer{font-size:14px}
 </style>
 <section class="band"><div class="wrap meth">
@@ -168,7 +166,8 @@ footer{font-size:14px}
     <ul>
       <li>Liikennemäärät: Helsingin kaupunki, avoindata (WFS).</li>
       <li>Rakennukset ja kerrosluvut: HSY (WFS).</li>
-      <li>Päästökertoimet: CNOSSOS-EU, NoiseModelling-projektin taulukot.</li>
+      <li>Laskentamenetelmä: CNOSSOS-EU, <a href="https://eur-lex.europa.eu/legal-content/FI/TXT/?uri=CELEX:32021L1226">komission direktiivi (EU) 2021/1226</a>.</li>
+      <li>Päästökertoimet: <a href="https://github.com/Universite-Gustave-Eiffel/NoiseModelling/blob/main/noisemodelling-emission/src/main/resources/org/noise_planet/noisemodelling/emission/road/cnossos/RoadCnossos_2020.json">CNOSSOS-EU 2020 -taulukko (RoadCnossos_2020.json)</a> <a href="https://github.com/Universite-Gustave-Eiffel/NoiseModelling">NoiseModelling</a>-projektista.</li>
     </ul>
   </div>
 </div></section>
@@ -210,9 +209,6 @@ function legend(){const L=st.view==='lev'?LEV:DIF;$('legend').innerHTML=(st.view
   L.filter(l=>l[1]!=='transparent').map(l=>`<span><em style="background:${l[1]}"></em>${l[2]}</span>`).join('')}
 const fmt=(v,d=1)=>v.toLocaleString('fi-FI',{minimumFractionDigits:d,maximumFractionDigits:d});
 function kpis(){
-  const area=(a,th)=>{let n=0;for(const v of a)if(v>=th)n++;return n*M.grid_m**2/1e4};
-  for(const th of [55,65]){const a=area(cur,th),b0=area(base,th),d=a-b0;
-    $('k'+th).textContent=fmt(a)+' ha';const e=$('k'+th+'d');e.textContent=Math.abs(d)<0.05?'ennallaan':(d<0?'−':'+')+fmt(Math.abs(d))+' ha';e.className=d<-0.05?'dn':d>0.05?'up':'mut'}
   const dl=Array.from(cur,(v,i)=>v-base[i]).sort((a,b)=>a-b),md=dl[N>>1];
   $('kmed').textContent=(md<-0.05?'−':md>0.05?'+':'±')+fmt(Math.abs(md))+' dB';$('kmed').className=md<-0.05?'dn':md>0.05?'up':'';
   let mx=-1;for(const v of cur)mx=Math.max(mx,v);$('kmax').textContent=fmt(mx)+' dB'}
