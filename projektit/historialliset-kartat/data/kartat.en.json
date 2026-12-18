@@ -1,0 +1,81 @@
+{
+  "kartat": [
+    {
+      "id": "litorinameri",
+      "otsikko": "Litorina Sea (ancient shoreline)",
+      "vuosiTeksti": "Prehistory",
+      "lyhyt": "The area once covered by the Litorina Sea. GTK's ancient shoreline layer.",
+      "tarinaOtsikko": "Prehistoric Helsinki",
+      "tarina": [
+        "After the ice age retreated 9,500 years ago, the area was at first a ragged archipelago. As the land rose, the area of present-day Helsinki began to emerge permanently as part of the mainland. The coast of Finland was first surrounded by the Ancylus Lake, which later became the Litorina Sea — a saltier and more oceanic predecessor of the Baltic. As the land continued to rise and the Danish straits narrowed, the Baltic Sea took on its present brackish form about 2,000 years ago. The map layer here is GTK's model of the Litorina Sea shoreline about 8,000 years ago.",
+        "The earliest signs of settlement date to about 5,000 BCE. Settlements from this prehistoric period have been found especially in the valley of the Mätäjoki river, which in ancient times was more of an archipelago and later a bay. The earliest livelihoods are believed to have involved seal hunting, and a lucky wildlife watcher can still spot seals lounging in the waters of Helsinki today.",
+        "According to a long-held view, the population was nevertheless sparse during the Iron Age, and only after the Swedish crusades and settlers arrived in the 13th century did actual villages begin to form. This has come to be questioned, however, as pollen studies indicate that rye in particular was cultivated on the southern coast of Finland. Researchers suspect that the scarcity of archaeological finds may be explained by prehistoric settlement sites lying in the same places as present-day settlement, which makes finds harder to come by."
+      ],
+      "lisalahteet": [
+        "Alenius, Teija; Haggrén, Georg; Koivisto, Satu; Vanhanen, Santeri &amp; Sugita, Shinya (2017). Landscape dynamics in southern Finland during the Iron Age and the Early Modern Era — Pollen-based landscape reconstruction (LRA), macrofossil and historical data from Western Uusimaa. <em>Journal of Archaeological Science: Reports</em> 12, 12–24.",
+        "Heikkinen, Markku &amp; Pääkkönen, Leo (25 February 2022). <a href=\"https://historia.hel.fi/fi/kaannekohdat/alkujuuret-ja-1500-luku/helsingin-esihistoriaa\" target=\"_blank\" rel=\"noopener\">Helsingin esihistoriaa</a>. City of Helsinki, historia.hel.fi (in Finnish)."
+      ],
+      "lahde": {
+        "nimi": "Geological Survey of Finland (GTK), Ancient shorelines"
+      }
+    },
+    {
+      "id": "pitajankuvauskartta-1749",
+      "otsikko": "Map of Helsinge Parish 1749",
+      "lyhyt": "A map of Helsinge parish drawn by the surveyor Fredrik Fonsén.",
+      "tarinaOtsikko": "The map of Helsinge parish",
+      "tarina": [
+        "<em>Geographisk charta öfver Helsinge sokn, uti Borgå härad och Nylands län belägen, afmät år 1749</em> is a map of Helsinge parish and its surroundings drawn by the surveyor Fredrik Johan Fonsén (b. 1711, Rauma). The map is held in the Swedish National Archives (Riksarkivet), and its scale is about 1:5000.",
+        "Three Helsinkis stand out on the map: the original <a href=\"#\" class=\"paikka\" data-lat=\"60.283523\" data-lng=\"24.985738\" data-zoom=\"15\">church village of Helsinge parish</a>, <a href=\"#\" class=\"paikka\" data-lat=\"60.215806\" data-lng=\"24.978056\" data-zoom=\"14\">Vanhankaupunginlahti bay</a>, and the present city centre, moved to <a href=\"#\" class=\"paikka\" data-lat=\"60.173323\" data-lng=\"24.955274\" data-zoom=\"15\">Vironniemi</a>.",
+        "The church village of Helsinge parish lies in the valley of the Keravanjoki river, at the point where the Keravanjoki joins the Vantaanjoki. The old highway between Turku and Vyborg and the route from the coast to Hämeenlinna also met here. The church village is first mentioned in a written source in 1351, and the oldest building in the Helsinki region still stands there: a medieval stone church completed in the mid-15th century.",
+        "Following the Vantaanjoki downstream, we come next to the first official Helsinki — the town founded in 1550 at the site of the village of Koskela by order of Gustav Vasa. About a hundred years later the town was nevertheless moved to its present location, because Vanhankaupunginlahti proved too shallow to serve as an effective harbour town.",
+        "Among the more interesting details, one can spot the Jollas manor estates, which still stand in the same place. Construction of the Suomenlinna sea fortress had just begun when the map was made, although it does not yet really appear on it."
+      ],
+      "lisalahteet": [
+        "Kotivuori, Yrjö (2005). <a href=\"https://ylioppilasmatrikkeli.fi/henkilo.php?id=6168\" target=\"_blank\" rel=\"noopener\">Fredrik Johan Fonsén</a>. Ylioppilasmatrikkeli 1640–1852, online publication (in Finnish). Accessed 11 November 2026.",
+        "Historia.hel.fi: <a href=\"https://historia.hel.fi/fi/kaannekohdat/1600-luku/kaupungin-taantuminen-ja-siirto-vironniemelle\" target=\"_blank\" rel=\"noopener\">Kaupungin taantuminen ja siirto Vironniemelle</a> (in Finnish).",
+        "Finnish Heritage Agency (2009). <a href=\"https://www.rky.fi/read/asp/r_kohde_det.aspx?KOHDE_ID=1506\" target=\"_blank\" rel=\"noopener\">Helsingin pitäjän kirkonkylä</a>. Built Cultural Environments of National Significance (RKY), online publication (in Finnish)."
+      ],
+      "lahde": {
+        "nimi": "City of Helsinki / HRI, CC BY 4.0"
+      }
+    },
+    {
+      "id": "senaatinkartta-1870",
+      "otsikko": "Senate Atlas 1870–1907",
+      "vuosiTeksti": "1870–1907",
+      "lyhyt": "A 1:21,000 map of southern Finland drawn by Russian topographers.",
+      "tarinaOtsikko": "The Senate Atlas",
+      "tarina": [
+        "The Senate Atlas is a series of maps of southern Finland drawn by the topographic troops of the Russian army in the late 19th and early 20th century at a scale of 1:21,000. Finland contributed 102,000 roubles towards the cost of the survey, and in return received two copies of each sheet: one for the National Board of Survey and one for the war affairs committee of the Senate. This is why the maps exist in two different colourings.",
+        "The maps were also updated slightly as they were coloured between 1870 and 1907, so as far as buildings and roads are concerned the map does not depict any single year precisely. The depiction of the terrain is accurate, however, and the map historian Jan Strang has described the atlas as the first atlas of southern Finland comparable to modern basic maps.",
+        "Despite the lack of an exact year, the map depicts an interesting period in Helsinki. The inner city has expanded into the Kamppi and Punavuori districts, but Kallio and Töölö are still sparsely built areas."
+      ],
+      "lisalahteet": [
+        "Strang, Jan (2014). <em>Venäjän Suomi-kuva – Venäjä Suomen kartoittajana 1710–1942</em> (in Finnish)."
+      ],
+      "lahde": {
+        "nimi": "City of Helsinki / HRI, CC BY 4.0"
+      }
+    },
+    {
+      "id": "helsingin-kaupunki-1917",
+      "otsikko": "City of Helsinki 1917–18",
+      "vuosiTeksti": "1917–1918",
+      "lyhyt": "A guide map of Helsinki published by the printing house F. Tilgmann.",
+      "tarinaOtsikko": "The city of Helsinki 1917–18",
+      "tarina": [
+        "1917 was a turning point in the history of Finland. Alongside the revolutions in Russia, those members of the Finnish parliament who sought independence saw their chance. On 4 December P. E. Svinhufvud read the declaration of independence to parliament in the <a href=\"#\" class=\"paikka\" data-lat=\"60.169075\" data-lng=\"24.948716\" data-zoom=\"17\">Heimola building</a>, and two days later parliament voted for independence by 100 votes to 88. The Heimola building was unfortunately demolished in 1969, and the site is now occupied by a considerably more angular modernist commercial building whose glass tower is a nod to the tower of the late Art Nouveau Heimola building.",
+        "A guide map of the city of Helsinki from 1917–1918. The map was published by the printing house Aktiebolaget F. Tilgmann, which is still in operation.",
+        "The map was also drawn in anticipation of town plans that were never realised. On <a href=\"#\" class=\"paikka\" data-lat=\"60.185708\" data-lng=\"24.938389\" data-zoom=\"16\">Helsinginkatu</a>, for instance, blocks are marked on the Alppipuisto side on top of the rock outcrops. In Töölö, a denser block structure had also been planned at <a href=\"#\" class=\"paikka\" data-lat=\"60.180063\" data-lng=\"24.914313\" data-zoom=\"16\">Paulig's villa</a> and Sibeliuksenkatu."
+      ],
+      "lisalahteet": [
+        "Yle: <a href=\"https://yle.fi/a/3-9852561\" target=\"_blank\" rel=\"noopener\">yle.fi/a/3-9852561</a> (in Finnish).",
+        "Historia.hel.fi: <a href=\"https://historia.hel.fi/fi/ilmiot/helsingin-asukkaat/helsingin-vaestonkehityksen-suuntaviivoja\" target=\"_blank\" rel=\"noopener\">Helsingin väestönkehityksen suuntaviivoja</a> (in Finnish)."
+      ],
+      "lahde": {
+        "nimi": "City of Helsinki / HRI, CC BY 4.0"
+      }
+    }
+  ]
+}

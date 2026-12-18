@@ -29,7 +29,25 @@
     overflow-y: auto;
     padding: 20px;
   }
+  .ylarivi { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   #sivu a.takaisin { font: 14px system-ui, sans-serif; color: var(--muted); text-decoration: none; }
+  #sivu a.takaisin:hover { color: var(--accent); }
+
+  /* Kielivalitsin */
+  .kielet { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+  .kielet button {
+    font: 600 12px system-ui, sans-serif;
+    letter-spacing: .04em;
+    padding: 5px 10px;
+    border: 0;
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .kielet button + button { border-left: 1px solid var(--line); }
+  .kielet button:hover { color: var(--accent); }
+  .kielet button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
   #sivu h1 { font-size: 1.5rem; margin: 12px 0 4px; }
   #sivu .ingressi { font: 14px/1.5 system-ui, sans-serif; color: var(--muted); margin: 0 0 8px; }
 
@@ -106,17 +124,24 @@
 <body>
 
 <aside id="sivu">
-  <a class="takaisin" href="../../index.html">← Takaisin etusivulle</a>
-  <h1>Helsingin historia karttojen kautta</h1>
-  <p class="ingressi">Valitse kartta klikkaamalla sitä. Napista <em>i</em> aukeaa kartan taustatarina.</p>
+  <div class="ylarivi">
+    <a class="takaisin" id="takaisin" href="../../index.html">← Takaisin etusivulle</a>
+    <div class="kielet">
+      <button type="button" id="kieli-fi" aria-pressed="true" lang="fi">FI</button>
+      <button type="button" id="kieli-en" aria-pressed="false" lang="en">EN</button>
+    </div>
+  </div>
 
-  <div class="ryhma-otsikko">Pohjakartat</div>
-  <p class="ryhma-ohje">Laajat kartat. Vain yksi kerrallaan.</p>
+  <h1 id="otsikko">Helsingin historia karttojen kautta</h1>
+  <p class="ingressi" id="ingressi">Valitse kartta klikkaamalla sitä. Napista i aukeaa kartan taustatarina.</p>
+
+  <div class="ryhma-otsikko" id="otsikko-pohja">Pohjakartat</div>
+  <p class="ryhma-ohje" id="ohje-pohja">Laajat kartat. Vain yksi kerrallaan.</p>
   <div id="lista-pohja"></div>
 
   <div id="ryhma-kohde" hidden>
-    <div class="ryhma-otsikko">Kohdekartat ja kaavat</div>
-    <p class="ryhma-ohje">Pienemmät kartat. Voit valita useita, ne piirtyvät pohjakartan päälle.</p>
+    <div class="ryhma-otsikko" id="otsikko-kohde">Kohdekartat ja kaavat</div>
+    <p class="ryhma-ohje" id="ohje-kohde">Pienemmät kartat. Voit valita useita, ne piirtyvät pohjakartan päälle.</p>
     <div id="lista-kohde"></div>
   </div>
 </aside>
@@ -125,9 +150,79 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+  /* ----------------------------------------------------------------
+     KIELET
+     Sivun omat tekstit ovat alla olevassa TEKSTIT-taulukossa.
+     Karttojen tekstit tulevat kahdesta tiedostosta:
+       data/kartat.json     = suomi (alkuperäinen, tätä muokataan kuten ennenkin)
+       data/kartat.en.json  = englanti (vain käännetyt kentät, id:n mukaan)
+     Jos kartalta puuttuu englanninkielinen käännös, näytetään suomi.
+  ---------------------------------------------------------------- */
+
+  const TEKSTIT = {
+    fi: {
+      htmlLang: 'fi',
+      sivunOtsikko: 'Helsingin historia karttojen kautta',
+      takaisin: '← Takaisin etusivulle',
+      ingressi: 'Valitse kartta klikkaamalla sitä. Napista i aukeaa kartan taustatarina.',
+      pohjaOtsikko: 'Pohjakartat',
+      pohjaOhje: 'Laajat kartat. Vain yksi kerrallaan.',
+      kohdeOtsikko: 'Kohdekartat ja kaavat',
+      kohdeOhje: 'Pienemmät kartat. Voit valita useita, ne piirtyvät pohjakartan päälle.',
+      lapinakyvyys: 'Läpinäkyvyys',
+      taustatarina: 'Taustatarina',
+      lahde: 'Lähde',
+      lahteet: 'Lähteet',
+      karttataso: 'Karttataso',
+      osmNimi: '© OpenStreetMap-tekijät',
+      virheLeaflet: 'Karttakirjastoa (Leaflet) ei voitu ladata. Tarkista verkkoyhteys ja lataa sivu uudelleen.',
+      virheVerkko: 'Karttalistaa ei voitu ladata. Jos avasit sivun tuplaklikkaamalla tiedostoa, avaa se palvelimen kautta (GitHub Pages tai python -m http.server).',
+      virhe404: tied => 'Tiedostoa ' + tied + ' ei löytynyt. Tarkista, että se on sivun kanssa samassa kansiossa alikansiossa data/.',
+      virheJson: (tied, viesti) => 'Tiedostossa ' + tied + ' on kirjoitusvirhe: ' + viesti +
+        ' (yleensä puuttuva pilkku, ylimääräinen pilkku viimeisen rivin perässä tai lainausmerkki tekstin sisällä ilman \\-merkkiä).'
+    },
+    en: {
+      htmlLang: 'en',
+      sivunOtsikko: "Helsinki's history through maps",
+      takaisin: '← Back to the front page',
+      ingressi: "Click a map to open it. The i button opens the map's background story.",
+      pohjaOtsikko: 'Base maps',
+      pohjaOhje: 'Wide-area maps. One at a time.',
+      kohdeOtsikko: 'Site maps and plans',
+      kohdeOhje: 'Smaller maps. You can select several; they are drawn on top of the base map.',
+      lapinakyvyys: 'Opacity',
+      taustatarina: 'Background story',
+      lahde: 'Source',
+      lahteet: 'Sources',
+      karttataso: 'Map layer',
+      osmNimi: '© OpenStreetMap contributors',
+      virheLeaflet: 'The map library (Leaflet) could not be loaded. Check your connection and reload the page.',
+      virheVerkko: 'The map list could not be loaded. If you opened this page by double-clicking the file, open it through a server instead (GitHub Pages or python -m http.server).',
+      virhe404: tied => 'The file ' + tied + ' was not found. Check that it sits in a data/ subfolder next to this page.',
+      virheJson: (tied, viesti) => 'The file ' + tied + ' has a syntax error: ' + viesti +
+        ' (usually a missing comma, a stray comma after the last line, or a quotation mark inside the text without a \\ before it).'
+    }
+  };
+
+  // Oletuskieli on suomi. Selain muistaa valinnan, ja osoitteen #l=en ohittaa muistetun.
+  let kieli = 'fi';
+  try {
+    const tallennettu = localStorage.getItem('kieli');
+    if (tallennettu === 'fi' || tallennettu === 'en') kieli = tallennettu;
+  } catch (e) { /* selaimen muisti ei käytössä, käytetään oletusta */ }
+
+  const T = () => TEKSTIT[kieli];
+
+  // Palauttaa kentän oikealla kielellä. Kenttä voi olla pelkkä teksti tai {fi, en}.
+  function t(arvo) {
+    if (arvo && typeof arvo === 'object' && !Array.isArray(arvo)) {
+      return arvo[kieli] !== undefined ? arvo[kieli] : arvo.fi;
+    }
+    return arvo;
+  }
+
   if (typeof L === 'undefined') {
-    document.getElementById('lista-pohja').textContent =
-      'Karttakirjastoa (Leaflet) ei voitu ladata. Tarkista verkkoyhteys ja lataa sivu uudelleen.';
+    document.getElementById('lista-pohja').textContent = T().virheLeaflet;
     throw new Error('Leaflet puuttuu');
   }
 
@@ -141,14 +236,15 @@
   kartta.createPane('pohjaPane');  kartta.getPane('pohjaPane').style.zIndex = 250;
   kartta.createPane('kohdePane');  kartta.getPane('kohdePane').style.zIndex = 300;
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '© OpenStreetMap-tekijät'
+    attribution: T().osmNimi
   }).addTo(kartta);
 
   const $ = id => document.getElementById(id);
 
-  let kartat = [];
+  let kartat = [];             // suomenkielinen aineisto
+  let kaannokset = {};         // id -> englanninkieliset kentät
   let pohjaId = null;          // yksi aktiivinen pohjakartta
   const kohdeIdt = [];         // useita aktiivisia kohdekarttoja
   const tasot = {};            // id -> Leaflet-taso
@@ -156,30 +252,106 @@
   let avoinTarinaId = null;    // minkä kortin tarina on auki
 
   // --- Aineisto ---
-  fetch('data/kartat.json')
-    .then(r => {
-      if (!r.ok) throw new Error('Tiedostoa data/kartat.json ei löytynyt (virhe ' + r.status + '). Tarkista, että se on sivun kanssa samassa kansiossa alikansiossa data/.');
-      return r.text();
-    })
-    .then(teksti => {
-      try { return JSON.parse(teksti); }
-      catch (e) {
-        throw new Error('kartat.json:ssa on kirjoitusvirhe: ' + e.message + ' (yleensä puuttuva pilkku, ylimääräinen pilkku viimeisen rivin perässä tai lainausmerkki tekstin sisällä ilman \\-merkkiä).');
-      }
-    })
-    .then(data => {
+  function lataaJson(tiedosto, pakollinen) {
+    return fetch(tiedosto)
+      .then(r => {
+        if (!r.ok) {
+          if (!pakollinen) return null;              // käännöstiedosto saa puuttua
+          throw new Error(T().virhe404(tiedosto));
+        }
+        return r.text().then(teksti => {
+          try { return JSON.parse(teksti); }
+          catch (e) { throw new Error(T().virheJson(tiedosto, e.message)); }
+        });
+      });
+  }
+
+  Promise.all([
+    lataaJson('data/kartat.json', true),
+    lataaJson('data/kartat.en.json', false).catch(e => { console.warn(e); return null; })
+  ])
+    .then(([data, en]) => {
       kartat = data.kartat.sort((a, b) => a.vuosi - b.vuosi);
       kartat.forEach(k => lapinakyvyys[k.id] = k.ryhma === 'pohja' ? 0.9 : 0.85);
+      if (en && en.kartat) en.kartat.forEach(k => { kaannokset[k.id] = k; });
+      yhdistaKaannokset();
       lueHash();
-      piirraListat();
+      piirraKaikki();
     })
     .catch(e => {
       console.error(e);
-      const viesti = e instanceof TypeError
-        ? 'Karttalistaa ei voitu ladata. Jos avasit sivun tuplaklikkaamalla tiedostoa, avaa se palvelimen kautta (GitHub Pages tai python -m http.server).'
-        : e.message;
+      const viesti = e instanceof TypeError ? T().virheVerkko : e.message;
       $('lista-pohja').textContent = viesti;
+      piirraSivunTekstit();
     });
+
+  // Liittää englanninkieliset kentät suomenkielisen aineiston rinnalle muotoon {fi, en}.
+  function yhdistaKaannokset() {
+    const kentat = ['otsikko', 'lyhyt', 'vuosiTeksti', 'tarinaOtsikko', 'tarina', 'lisalahteet'];
+    kartat.forEach(k => {
+      const en = kaannokset[k.id];
+      if (!en) return;
+      kentat.forEach(kentta => {
+        if (en[kentta] !== undefined) k[kentta] = { fi: k[kentta], en: en[kentta] };
+      });
+      if (en.lahde && k.lahde) {
+        k.lahde = { nimi: { fi: k.lahde.nimi, en: en.lahde.nimi || k.lahde.nimi }, url: k.lahde.url };
+      }
+    });
+  }
+
+  // --- Kielen vaihto ---
+  function vaihdaKieli(uusi) {
+    if (uusi === kieli) return;
+    const vanha = kieli;
+    kieli = uusi;
+    try { localStorage.setItem('kieli', kieli); } catch (e) { /* ei muistia, ei haittaa */ }
+    document.documentElement.lang = T().htmlLang;
+    osm.options.attribution = T().osmNimi;
+    kartta.attributionControl.removeAttribution(TEKSTIT[vanha].osmNimi);
+    kartta.attributionControl.addAttribution(T().osmNimi);
+    paivitaLahdetekstit(vanha);
+    piirraKaikki();
+    kirjoitaHash();
+  }
+
+  // Kartan kulmassa näkyvä lähdeteksti ei vaihdu itsestään jo lisätyillä tasoilla.
+  function paivitaLahdetekstit(vanhaKieli) {
+    Object.keys(tasot).forEach(id => {
+      const k = kartat.find(x => x.id === id);
+      if (!k || !k.lahde) return;
+      const nimi = k.lahde.nimi;
+      const vanha = (nimi && typeof nimi === 'object') ? nimi[vanhaKieli] : nimi;
+      const uusi = t(nimi);
+      if (!vanha || vanha === uusi) return;
+      kartta.attributionControl.removeAttribution(vanha);
+      kartta.attributionControl.addAttribution(uusi);
+      tasot[id].options.attribution = uusi;
+    });
+  }
+
+  $('kieli-fi').addEventListener('click', () => vaihdaKieli('fi'));
+  $('kieli-en').addEventListener('click', () => vaihdaKieli('en'));
+
+  function piirraSivunTekstit() {
+    const s = T();
+    document.documentElement.lang = s.htmlLang;
+    document.title = s.sivunOtsikko;
+    $('otsikko').textContent = s.sivunOtsikko;
+    $('takaisin').textContent = s.takaisin;
+    $('ingressi').textContent = s.ingressi;
+    $('otsikko-pohja').textContent = s.pohjaOtsikko;
+    $('ohje-pohja').textContent = s.pohjaOhje;
+    $('otsikko-kohde').textContent = s.kohdeOtsikko;
+    $('ohje-kohde').textContent = s.kohdeOhje;
+    $('kieli-fi').setAttribute('aria-pressed', String(kieli === 'fi'));
+    $('kieli-en').setAttribute('aria-pressed', String(kieli === 'en'));
+  }
+
+  function piirraKaikki() {
+    piirraSivunTekstit();
+    piirraListat();
+  }
 
   // --- ArcGIS-karttapalvelun taso, jonka voi suodattaa (esim. GTK:n luokka) ---
   // Käyttää palvelun /export-rajapintaa ja layerDefs-suodatinta, koska WMS ei
@@ -216,12 +388,13 @@
   function luoTaso(k) {
     const pane = k.ryhma === 'pohja' ? 'pohjaPane' : 'kohdePane';
     const opac = lapinakyvyys[k.id];
+    const nimi = k.lahde ? t(k.lahde.nimi) : '';
     if (k.tyyppi === 'arcgis') {
       return new L.TileLayer.ArcGISExport(k.arcgis.url, {
         layerId: k.arcgis.taso,
         suodatin: k.arcgis.suodatin,
         pane, opacity: opac,
-        attribution: k.lahde ? k.lahde.nimi : ''
+        attribution: nimi
       });
     }
     if (k.tyyppi === 'wms') {
@@ -231,7 +404,7 @@
         transparent: true,
         version: k.wms.version || '1.3.0',
         pane, opacity: opac,
-        attribution: k.lahde ? k.lahde.nimi : ''
+        attribution: nimi
       });
     }
     // oletus: omat XYZ-tiilet kansiosta kartat/<id>/{z}/{x}/{y}.jpg
@@ -241,7 +414,7 @@
       maxNativeZoom: k.maxZoom || 17,
       bounds: L.latLngBounds(k.rajat),
       pane, opacity: opac,
-      attribution: k.lahde ? k.lahde.nimi : ''
+      attribution: nimi
     });
   }
 
@@ -307,25 +480,28 @@
   }
 
   function tarinaHtml(k) {
-    const otsikko = k.tarinaOtsikko ? `<h3>${k.tarinaOtsikko}</h3>` : '';
-    const kappaleet = (k.tarina || []).map(p => `<p>${p}</p>`).join('');
+    const s = T();
+    const tarinaOtsikko = t(k.tarinaOtsikko);
+    const otsikko = tarinaOtsikko ? `<h3>${tarinaOtsikko}</h3>` : '';
+    const kappaleet = (t(k.tarina) || []).map(p => `<p>${p}</p>`).join('');
 
     // Lähteet: ensin karttatason oma lähde, sen jälkeen tekstin lisälähteet
     const lahteet = [];
     if (k.lahde) {
+      const nimi = t(k.lahde.nimi);
       const l = k.lahde.url
-        ? `<a href="${k.lahde.url}" target="_blank" rel="noopener">${k.lahde.nimi}</a>`
-        : k.lahde.nimi;
-      lahteet.push('Karttataso: ' + l);
+        ? `<a href="${k.lahde.url}" target="_blank" rel="noopener">${nimi}</a>`
+        : nimi;
+      lahteet.push(s.karttataso + ': ' + l);
     }
-    (k.lisalahteet || []).forEach(s => lahteet.push(s));
+    (t(k.lisalahteet) || []).forEach(x => lahteet.push(x));
 
     let lahde = '';
     if (lahteet.length === 1) {
-      lahde = `<div class="lahde">Lähde: ${lahteet[0].replace(/^Karttataso: /, '')}</div>`;
+      lahde = `<div class="lahde">${s.lahde}: ${lahteet[0].replace(s.karttataso + ': ', '')}</div>`;
     } else if (lahteet.length > 1) {
-      lahde = '<div class="lahde">Lähteet:<ul>' +
-        lahteet.map(s => `<li>${s}</li>`).join('') + '</ul></div>';
+      lahde = `<div class="lahde">${s.lahteet}:<ul>` +
+        lahteet.map(x => `<li>${x}</li>`).join('') + '</ul></div>';
     }
     return otsikko + kappaleet + lahde;
   }
@@ -354,17 +530,17 @@
       el.innerHTML = `<span class="merkki ${ryhma}"></span>
         <div class="sisus"><div class="vuosi"></div><h2></h2><p class="lyhyt"></p></div>
         <button class="info${tarinaAuki ? ' auki' : ''}" type="button"
-                aria-label="Taustatarina" aria-expanded="${tarinaAuki}">i</button>`;
-      el.querySelector('.vuosi').textContent = k.vuosiTeksti || k.vuosi;
-      el.querySelector('h2').textContent = k.otsikko;
-      el.querySelector('.lyhyt').textContent = k.lyhyt || '';
+                aria-label="${T().taustatarina}" aria-expanded="${tarinaAuki}">i</button>`;
+      el.querySelector('.vuosi').textContent = t(k.vuosiTeksti) || k.vuosi;
+      el.querySelector('h2').textContent = t(k.otsikko);
+      el.querySelector('.lyhyt').textContent = t(k.lyhyt) || '';
 
       const sisus = el.querySelector('.sisus');
 
       if (aktiivinen) {
         const s = document.createElement('div');
         s.className = 'saadin';
-        s.innerHTML = '<span>Läpinäkyvyys</span><input type="range" min="0" max="1" step="0.05">';
+        s.innerHTML = `<span>${T().lapinakyvyys}</span><input type="range" min="0" max="1" step="0.05">`;
         const inp = s.querySelector('input');
         inp.value = lapinakyvyys[k.id];
         inp.addEventListener('click', e => e.stopPropagation());
@@ -393,16 +569,20 @@
     });
   }
 
-  // --- Jaettava osoite: #p=<pohja>&k=<kohde1>,<kohde2> ---
+  // --- Jaettava osoite: #p=<pohja>&k=<kohde1>,<kohde2>&l=en ---
   function kirjoitaHash() {
     const osat = [];
     if (pohjaId) osat.push('p=' + pohjaId);
     if (kohdeIdt.length) osat.push('k=' + kohdeIdt.join(','));
+    if (kieli !== 'fi') osat.push('l=' + kieli);
     history.replaceState(null, '', osat.length ? '#' + osat.join('&') : location.pathname);
   }
 
   function lueHash() {
     const h = new URLSearchParams(location.hash.slice(1));
+    const l = h.get('l');
+    if (l === 'fi' || l === 'en') kieli = l;
+
     let viimeisin = null;
     const p = h.get('p');
     const kp = kartat.find(k => k.id === p && k.ryhma === 'pohja');
